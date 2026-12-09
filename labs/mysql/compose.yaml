@@ -1,0 +1,11 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: techbook-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: lab
+    ports:
+      - "3310:3306"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro

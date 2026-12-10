@@ -75,6 +75,32 @@ INSERT INTO opt_accounts VALUES (1, 1000000, 100000, 5);
 
 B가 뺀 100,000원이 되살아나고, B가 푼 100,000원은 다시 묶인다. B의 변경이 통째로 사라졌다.
 
+### 실험 2: 조건부 UPDATE는 기다렸다가 최신 값 위에 더하는지
+
+실험 1과 같은 처음 상태에서 시작한다. 이번에는 B가 커밋하기 전에 A가 UPDATE를 보낸다.
+
+| 순서 | 세션 | SQL | 의미 |
+|---|---|---|---|
+| 1 | B | `BEGIN;` `SELECT * FROM opt_accounts WHERE id = 1 FOR UPDATE;` | 계좌 잠금 |
+| 2 | B | `UPDATE opt_accounts SET balance = 900000, reserved = 0, version = 6 WHERE id = 1 AND version = 5;` | 정산, 커밋은 아직 |
+| 3 | A | `BEGIN;` `UPDATE opt_accounts SET reserved = reserved + 50000 WHERE id = 1 AND balance - reserved >= 50000;` | 변화량으로 50,000원 더 묶기 |
+| 4 | B | `COMMIT;` | 커밋 |
+| 5 | A | `SELECT * FROM opt_accounts WHERE id = 1;` `COMMIT;` | 결과 확인 |
+
+결과:
+
+```
+3번  UPDATE  B가 커밋할 때까지 멈춤
+4번 직후 3번  Query OK, 1 row affected (12.45 sec)  Rows matched: 1  Changed: 1
+5번  SELECT  balance 900000, reserved 50000, version 6
+```
+
+관찰:
+
+- A의 UPDATE는 B가 잡은 X 락 때문에 기다렸다. 12.45초는 B를 커밋하기까지 걸린 사람의 시간이다.
+- B가 커밋하자 A는 B가 커밋한 값(reserved 0) 위에 50,000을 더했다. B의 정산과 A의 변경이 모두 남았다.
+- version은 6 그대로다. 조건부 UPDATE에 version을 넣지 않았기 때문에, version으로 변경을 감지하는 다른 코드는 A의 변경을 알아채지 못한다.
+
 ## 막는 방법과 대가
 
 | 방법 | 막는 방식 | 대가 |
@@ -93,7 +119,7 @@ WHERE id = 1
 ```
 
 - UPDATE는 최신 커밋 데이터를 읽고 그 행에 X 락을 건다. 그래서 다른 트랜잭션이 먼저 커밋했으면 그 값 위에 더하고, 아직 커밋 전이면 기다렸다가 더한다.
-- 실험 1의 순서에 적용하면 B가 커밋한 reserved 0에 50,000을 더해 balance 900,000, reserved 50,000이 된다. 두 변경이 모두 남는다.
+- 실험 2에서 B가 커밋한 reserved 0에 50,000을 더해 balance 900,000, reserved 50,000이 됐다. 두 변경이 모두 남는다.
 - 0행이 나오면 그 뜻은 누가 바꿨다가 아니라 조건(잔고)이 맞지 않는다는 것이다.
-- 같은 행을 version 조건으로 쓰는 다른 코드가 있다면 `version = version + 1`도 함께 올려야 그쪽이 변경을 알아챈다.
+- 같은 행을 version 조건으로 쓰는 다른 코드가 있다면 `version = version + 1`도 함께 올려야 그쪽이 변경을 알아챈다. 실험 2에서 version이 6 그대로 남은 것이 그 이유다.
 - 조건부 UPDATE는 UPDATE부터 커밋까지만 락을 잡아서 보통 대기가 더 짧다.

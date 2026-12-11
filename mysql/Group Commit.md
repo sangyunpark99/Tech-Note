@@ -1,4 +1,4 @@
-# Group Commit
+## Group Commit
 
 > 자료: MySQL 8.4 소스 문서 (Background redo log threads), labs/mysql 실험
 > 날짜: 2026-12-11

@@ -1,4 +1,4 @@
-# Redo Log
+## Redo Log
 
 > 자료: MySQL 8.4 Reference Manual (Redo Log, Log Buffer, Optimizing InnoDB Transaction Management), Real MySQL 8.0 1권 4장
 > 날짜: 2026-12-11

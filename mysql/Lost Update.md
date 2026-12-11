@@ -1,4 +1,4 @@
-# Lost Update
+## Lost Update
 
 > 자료: Hibernate Optimistic concurrency control, MySQL 8.4 Locking Reads, labs/mysql 실험
 > 날짜: 2026-12-10
